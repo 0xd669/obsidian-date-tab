@@ -1,0 +1,37 @@
+{
+  "name": "obsidian-date-tab",
+  "version": "0.1.0",
+  "description": "Turn 오늘 into a link to today's daily note when you press Tab.",
+  "main": "main.js",
+  "type": "module",
+  "packageManager": "bun@1.4.0",
+  "scripts": {
+    "dev": "bun esbuild.config.mjs",
+    "build": "tsc --noEmit && bun esbuild.config.mjs production",
+    "check": "bun test && bun run lint && bun run build",
+    "test": "bun test",
+    "lint": "eslint . --max-warnings=0",
+    "format": "biome format --write src"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@biomejs/biome": "2.4.7",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.43.13",
+    "@eslint/js": "9.39.4",
+    "@types/bun": "1.4.2",
+    "@types/node": "22.20.8",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.4",
+    "eslint-plugin-obsidianmd": "0.6.0",
+    "globals": "17.4.0",
+    "jiti": "2.6.1",
+    "obsidian": "1.16.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0"
+  },
+  "overrides": {
+    "eslint-plugin-n": "17.24.0"
+  }
+}

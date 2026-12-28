@@ -1,0 +1,114 @@
+import { expect, mock, test } from "bun:test";
+import { StreamLanguage } from "@codemirror/language";
+import {
+  EditorSelection,
+  EditorState,
+  type EditorStateConfig,
+} from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { linkToday } from "./link-today";
+
+const path = "Calendar/2026-12-27";
+const link = "[[Calendar/2026-12-27|오늘]]";
+
+function run(config: EditorStateConfig, target: string | null = path) {
+  const getTarget = mock(() => target);
+  let state = EditorState.create({
+    selection: { anchor: config.doc?.length ?? 0 },
+    ...config,
+  });
+  const handled = linkToday(getTarget)({
+    state,
+    dispatch(transaction) {
+      state = transaction.state;
+    },
+  });
+  return { handled, getTarget, state };
+}
+
+test("links only 오늘, preserving both sides and moving the cursor past ]]", () => {
+  const prefix = "회의록\n- [ ] 오늘 말고 ";
+  const selection = { anchor: prefix.length + 2 };
+  const { handled, state } = run({ doc: prefix + "오늘 완료", selection });
+  expect(handled).toBe(true);
+  expect(state.doc.toString()).toBe(prefix + link + " 완료");
+  expect(state.selection.main.head).toBe(prefix.length + link.length);
+  expect(state.selection.main.empty).toBe(true);
+});
+
+test("supports the beginning of a note and punctuation", () => {
+  for (const prefix of ["", "“", "📅", "**"]) {
+    const { state } = run({ doc: prefix + "오늘" });
+    expect(state.doc.toString()).toBe(prefix + link);
+  }
+});
+
+test("preserves the alias and cursor for short and relative links", () => {
+  for (const target of [
+    "2026-12-27",
+    "../Calendar/2026-12-27",
+    "./2026-12-27",
+    "/2026-12-27",
+    "/개인 노트/2026/12/27일",
+  ]) {
+    const { state } = run({ doc: "오늘은", selection: { anchor: 2 } }, target);
+    const expected = `[[${target}|오늘]]`;
+    expect(state.doc.toString()).toBe(expected + "은");
+    expect(state.selection.main.head).toBe(expected.length);
+  }
+});
+
+test("leaves ordinary Tab alone without looking up the date", () => {
+  for (const doc of [
+    "",
+    "내일",
+    "어제오늘",
+    "오늘 ",
+    "#오늘",
+    "[[오늘",
+    link,
+  ]) {
+    const { handled, getTarget, state } = run({ doc });
+    expect(handled).toBe(false);
+    expect(getTarget).not.toHaveBeenCalled();
+    expect(state.doc.toString()).toBe(doc);
+  }
+});
+
+test("skips selections, multiple cursors and non-editable content", () => {
+  const doc = "오늘";
+  expect(run({ doc, selection: { anchor: 0, head: 2 } }).handled).toBe(false);
+  expect(
+    run({
+      doc,
+      selection: EditorSelection.create(
+        [EditorSelection.cursor(0), EditorSelection.cursor(2)],
+        1,
+      ),
+      extensions: EditorState.allowMultipleSelections.of(true),
+    }).handled,
+  ).toBe(false);
+  for (const extensions of [
+    EditorState.readOnly.of(true),
+    EditorView.editable.of(false),
+  ]) {
+    expect(run({ doc, extensions }).handled).toBe(false);
+  }
+});
+
+test("respects protected syntax at the end of the token", () => {
+  const comment = StreamLanguage.define({
+    token(stream) {
+      stream.skipToEnd();
+      return "comment";
+    },
+  });
+  const { handled } = run({ doc: "오늘", extensions: comment });
+  expect(handled).toBe(false);
+});
+
+test("falls through when the daily note path is unavailable", () => {
+  const { handled, state } = run({ doc: "오늘" }, null);
+  expect(handled).toBe(false);
+  expect(state.doc.toString()).toBe("오늘");
+});

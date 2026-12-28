@@ -1,0 +1,10 @@
+{
+  "id": "date-tab",
+  "name": "DateTab",
+  "author": "Jace Hwang",
+  "authorUrl": "https://jacehwang.com",
+  "version": "0.1.0",
+  "minAppVersion": "1.1.13",
+  "description": "Turn 오늘 into a link to today's daily note when you press Tab.",
+  "isDesktopOnly": false
+}
