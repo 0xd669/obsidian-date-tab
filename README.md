@@ -34,6 +34,15 @@ Type `오늘` (Korean for “today”) and press **Tab** to link to today's dail
 2. 두 파일을 볼트의 `.obsidian/plugins/date-tab/` 폴더에 넣습니다. 설정 폴더 이름을 변경했다면 `.obsidian` 대신 해당 폴더를 사용합니다.
 3. Obsidian에서 커뮤니티 플러그인 목록을 새로 고친 뒤 **DateTab**을 켭니다.
 
+### 빌드 출처 확인
+
+두 파일을 내려받은 폴더에서 GitHub CLI로 DateTab의 릴리즈 워크플로가 만든 파일인지 확인할 수 있습니다.
+
+```sh
+gh attestation verify main.js --repo 0xd669/obsidian-date-tab
+gh attestation verify manifest.json --repo 0xd669/obsidian-date-tab
+```
+
 ## 로컬 개발
 
 Bun과 TypeScript를 사용합니다. Bun 1.4.0과 Node.js 22.14.0에서 빌드와 검사를 확인했습니다. 프로젝트 루트에서 다음 명령을 실행합니다.
@@ -46,6 +55,10 @@ bun run check
 `bun run check`는 테스트, ESLint, 타입 검사, 프로덕션 빌드를 순서대로 실행합니다. 개발 중에는 `bun run dev`로 변경 사항을 감시하고 `bun run format`으로 소스 코드를 정리할 수 있습니다.
 
 테스트 볼트에는 수동 설치 단계에서 로컬 빌드의 `main.js`와 `manifest.json`을 사용합니다. 코드를 수정한 뒤에는 갱신된 `main.js`를 다시 복사하고 플러그인을 껐다 켭니다.
+
+### 릴리즈
+
+`main`에 반영한 `manifest.json`과 `package.json`의 버전을 맞추고, 최소 지원 버전이 변경되면 `versions.json`을 갱신합니다. 릴리즈 노트를 담은 주석 태그를 버전과 같은 이름으로 푸시하면 [GitHub Actions](.github/workflows/release.yml)가 검사, 빌드, 출처 증명을 마친 뒤 두 파일을 첨부해 릴리즈를 발행합니다. 태그에는 `v`를 붙이지 않습니다.
 
 ### 코드 구조
 

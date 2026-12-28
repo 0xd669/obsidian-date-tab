@@ -1,0 +1,71 @@
+name: Release DateTab
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Check release tag and manifest
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          git diff --exit-code origin/main -- manifest.json
+          node <<'NODE'
+          const assert = require("node:assert/strict");
+          const { version, minAppVersion } = require("./manifest.json");
+          const versions = require("./versions.json");
+          assert.match(version, /^\d+\.\d+\.\d+$/);
+          assert.equal(process.env.GITHUB_REF_NAME, version);
+          assert.equal(require("./package.json").version, version);
+          if (Object.hasOwn(versions, version)) {
+            assert.equal(versions[version], minAppVersion);
+          }
+          NODE
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Test, lint and build
+        run: |
+          bun install --frozen-lockfile
+          bun run check
+          test -s main.js
+          git diff --exit-code HEAD -- manifest.json package.json versions.json bun.lock
+
+      - name: Attest release assets
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" main.js manifest.json \
+            --verify-tag --title "DateTab $GITHUB_REF_NAME" --notes-from-tag
