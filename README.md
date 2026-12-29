@@ -8,7 +8,7 @@ Type a Korean date expression such as `오늘` (today) or `내일` (tomorrow) an
 
 1. Enable **Daily notes** under **Settings → Core plugins**.
 2. Install and enable **DateTab** under **Settings → Community plugins**.
-3. Type `오늘` and press **Tab** before adding a space. Keep typing after the link.
+3. Type a date expression, with or without a Korean particle, and press **Tab** before adding a space.
 
 For example, on December 27, 2026, typing `오늘`, pressing **Tab**, then typing `은 회의가 있어요.` produces the following Markdown when the filename is unique and the shortest link format is selected.
 
@@ -16,7 +16,7 @@ For example, on December 27, 2026, typing `오늘`, pressing **Tab**, then typin
 [[2026-12-27|오늘]]은 회의가 있어요.
 ```
 
-The sentence reads “오늘은 회의가 있어요.” The link takes you to the daily note, and the particle `은` stays outside the link.
+The sentence reads “오늘은 회의가 있어요.” You can also type `오늘은` before pressing Tab. Common particles and combinations such as `은`, `부터`, `까지`, `보다`, and `에는` stay outside the link. The cursor lands after the particle so you can keep typing.
 
 ## Supported expressions
 

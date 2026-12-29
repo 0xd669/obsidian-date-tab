@@ -21,21 +21,23 @@ export function linkDate(
     if (state.readOnly || !state.facet(EditorView.editable)) return false;
     if (ranges.length !== 1 || !main.empty) return false;
 
-    const to = main.head;
-    const match = matchDate(state.sliceDoc(state.doc.lineAt(to).from, to));
+    const { head } = main;
+    const match = matchDate(state.sliceDoc(state.doc.lineAt(head).from, head));
     if (!match) return false;
 
-    const { label, resolve } = match;
+    const { label, resolve, particle } = match;
+    const to = head - particle.length;
     const from = to - label.length;
     // A multi-word expression may start inside a URL and end in plain text.
-    if (!isPlainText(state, from + 1) || !isPlainText(state, to)) return false;
+    if (!isPlainText(state, from + 1) || !isPlainText(state, head))
+      return false;
     const target = getTarget(state, resolve);
     if (!target) return false;
     const insert = `[[${target}|${label}]]`;
     dispatch(
       state.update({
         changes: { from, to, insert },
-        selection: { anchor: from + insert.length },
+        selection: { anchor: from + insert.length + particle.length },
         userEvent: "input.complete",
         scrollIntoView: true,
       }),

@@ -170,3 +170,47 @@ test("skips ambiguous or invalid amounts and unrelated text", () => {
   ])
     expect(matchDate(text)).toBeNull();
 });
+
+test("recognizes particles and common combinations without changing the date", () => {
+  for (const [label, particle, target] of [
+    ["오늘", "은", "2026-12-28"],
+    ["어제", "는", "2026-12-27"],
+    ["내일", "도", "2026-12-29"],
+    ["오늘", "부터", "2026-12-28"],
+    ["모레", "까지", "2026-12-30"],
+    ["모레", "까지의", "2026-12-30"],
+    ["어제", "보다", "2026-12-27"],
+    ["다음 주 월요일", "에", "2027-01-04"],
+    ["내일", "부터는", "2026-12-29"],
+    ["지난주 수요일", "에는", "2026-12-23"],
+    ["3일 뒤", "까지도", "2026-12-31"],
+    ["한 달 전", "으로부터", "2026-11-28"],
+    ["이틀 후", "만큼은", "2026-12-30"],
+  ] as const) {
+    const match = matchDate("기록 " + label + particle);
+    expect(match?.label).toBe(label);
+    expect(match?.particle).toBe(particle);
+    expect(match?.resolve(moment("2026-12-28")).format("YYYY-MM-DD")).toBe(
+      target,
+    );
+  }
+});
+
+test("does not treat arbitrary suffixes or detached particles as a trigger", () => {
+  for (const text of [
+    "오늘날",
+    "오늘 은",
+    "오늘인데",
+    "오늘은요",
+    "모레까지일정",
+    "내일모레는",
+    "어제오늘은",
+    "은",
+    "다음 주에는",
+    "수요일에",
+    "3일이",
+    "태그오늘은",
+    "#내일도",
+  ])
+    expect(matchDate(text)).toBeNull();
+});

@@ -156,3 +156,35 @@ test("does not link across lines or from inside a protected token", () => {
     false,
   );
 });
+
+test("keeps particles outside the link and leaves the cursor after them", () => {
+  for (const [label, particle] of [
+    ["오늘", "은"],
+    ["내일", "도"],
+    ["어제", "보다"],
+    ["모레", "까지"],
+    ["다음 주 월요일", "에는"],
+    ["3일 뒤", "부터는"],
+    ["한 달 전", "으로"],
+  ] as const) {
+    const prefix = "📅 일정은 ";
+    const left = prefix + label + particle;
+    const { state, handled } = run({
+      doc: left + " 확인",
+      selection: { anchor: left.length },
+    });
+    const expected = prefix + "[[" + path + "|" + label + "]]" + particle;
+    expect(handled).toBe(true);
+    expect(state.doc.toString()).toBe(expected + " 확인");
+    expect(state.selection.main.head).toBe(expected.length);
+    expect(state.selection.main.empty).toBe(true);
+  }
+});
+
+test("a second Tab after a linked word and particle is untouched", () => {
+  const doc = link + "부터는";
+  const { handled, state, getTarget } = run({ doc });
+  expect(handled).toBe(false);
+  expect(getTarget).not.toHaveBeenCalled();
+  expect(state.doc.toString()).toBe(doc);
+});

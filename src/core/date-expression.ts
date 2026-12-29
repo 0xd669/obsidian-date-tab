@@ -2,9 +2,13 @@ import type { Moment } from "moment";
 
 export type ResolveDate = (base: Moment) => Moment;
 
-export interface DateExpression {
+interface DateExpression {
   label: string;
   resolve: ResolveDate;
+}
+
+export interface DateMatch extends DateExpression {
+  particle: string;
 }
 
 type Unit = "days" | "weeks" | "months" | "years";
@@ -123,10 +127,16 @@ function matchDuration(text: string): DateExpression | null {
   return shift(label, sign * amount, parsedUnit);
 }
 
-export function matchDate(text: string): DateExpression | null {
+// Only strip a recognized ending when the entire stem is a date expression.
+const particlePattern =
+  /(?:(?:에서부터|으로부터|로부터|부터|까지|보다|에서|으로|처럼|에|로|과|와)(?:는|도|만|의)?|만큼은?|만은|이라도|라도|이랑|랑|하고|조차|마저|에선|엔|은|는|이|가|을|를|의|도|만)$/u;
+
+export function matchDate(input: string): DateMatch | null {
+  const particle = particlePattern.exec(input)?.[0] ?? "";
+  const text = input.slice(0, input.length - particle.length);
   const match = matchWeekday(text) ?? matchDuration(text) ?? matchDay(text);
   if (!match || attachedPrefix.test(text.slice(0, -match.label.length))) {
     return null;
   }
-  return match;
+  return { ...match, particle };
 }
