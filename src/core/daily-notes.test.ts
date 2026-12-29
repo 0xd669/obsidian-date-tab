@@ -264,3 +264,16 @@ test("applies periods to the source date before formatting the target", () => {
   expect(dailyNotePath(app, "Meeting.md", resolve("9000년 후"))).toBeNull();
   expect(dailyNotePath(app, "Meeting.md", resolve("2026년 전"))).toBeNull();
 });
+
+test("same-day phrases use the date in the source path, including its subfolders", () => {
+  const app = host({ folder: "Calendar", format: "YYYY/MM/YYYY-MM-DD" });
+  const source = "Calendar/2028/02/2028-02-29.md";
+  for (const [input, date] of [
+    ["작년 오늘과", "2027/02/2027-02-28"],
+    ["지난달 오늘", "2028/01/2028-01-29"],
+    ["4년 전 오늘은", "2024/02/2024-02-29"],
+    ["다음 주 오늘", "2028/03/2028-03-07"],
+  ] as const) {
+    expect(dailyNotePath(app, source, resolve(input))).toBe("Calendar/" + date);
+  }
+});

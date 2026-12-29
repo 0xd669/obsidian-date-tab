@@ -188,3 +188,21 @@ test("a second Tab after a linked word and particle is untouched", () => {
   expect(getTarget).not.toHaveBeenCalled();
   expect(state.doc.toString()).toBe(doc);
 });
+
+test("keeps the full retrospective phrase as the alias without the particle", () => {
+  for (const label of [
+    "작년 오늘",
+    "지난달 오늘",
+    "다음 주 오늘",
+    "3년 전  오늘",
+  ]) {
+    const { state, handled } = run({
+      doc: "기록은 " + label + "과 비교",
+      selection: { anchor: "기록은 ".length + label.length + 1 },
+    });
+    const expected = "기록은 [[" + path + "|" + label + "]]과";
+    expect(handled).toBe(true);
+    expect(state.doc.toString()).toBe(expected + " 비교");
+    expect(state.selection.main.head).toBe(expected.length);
+  }
+});

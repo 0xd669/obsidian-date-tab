@@ -214,3 +214,46 @@ test("does not treat arbitrary suffixes or detached particles as a trigger", () 
   ])
     expect(matchDate(text)).toBeNull();
 });
+
+test("the longest same-day expression includes today in its alias", () => {
+  for (const [label, expected] of [
+    ["지난주 오늘", "2026-12-21"],
+    ["저번 주 오늘", "2026-12-21"],
+    ["다음 주 오늘", "2027-01-04"],
+    ["지지난주오늘", "2026-12-14"],
+    ["지난달 오늘", "2026-11-28"],
+    ["다음 달 오늘", "2027-01-28"],
+    ["다다음달 오늘", "2027-02-28"],
+    ["작년 오늘", "2025-12-28"],
+    ["지난해 오늘", "2025-12-28"],
+    ["재작년  오늘", "2024-12-28"],
+    ["올해 오늘", "2026-12-28"],
+    ["내년오늘", "2027-12-28"],
+    ["내후년 오늘", "2028-12-28"],
+    ["3년 전 오늘", "2023-12-28"],
+    ["2년뒤오늘", "2028-12-28"],
+    ["한 달 전 오늘", "2026-11-28"],
+    ["일주일 후 오늘", "2027-01-04"],
+  ] as const)
+    checkDate(label, "2026-12-28", expected);
+});
+
+test("preserves the end of short months, including leap days", () => {
+  checkDate("지난달 오늘", "2028-03-31", "2028-02-29");
+  checkDate("다음 달 오늘", "2027-01-31", "2027-02-28");
+  checkDate("작년 오늘", "2028-02-29", "2027-02-28");
+  checkDate("4년 전 오늘", "2028-02-29", "2024-02-29");
+});
+
+test("does not silently replace only 오늘 in an invalid numeric expression", () => {
+  for (const text of [
+    "0년 전 오늘",
+    "-3년 전 오늘",
+    "1.5년 후 오늘",
+    "#작년 오늘",
+    "그작년 오늘",
+  ]) {
+    expect(matchDate(text)).toBeNull();
+  }
+  expect(matchDate("회의 후 오늘")?.label).toBe("오늘");
+});

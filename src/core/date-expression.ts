@@ -34,38 +34,64 @@ const relativeDays = new Map([
 
 const attachedPrefix = /[\p{L}\p{N}\p{M}#\\[]$/u;
 
-const weekOffsets = new Map([
-  ["지지난주", -2],
-  ["지난주", -1],
-  ["저번주", -1],
-  ["이번주", 0],
-  ["다음주", 1],
-  ["다다음주", 2],
+const periodOffsets = new Map([
+  ["지지난", -2],
+  ["지난", -1],
+  ["저번", -1],
+  ["이번", 0],
+  ["다음", 1],
+  ["다다음", 2],
 ]);
 
-const weekdayPattern =
-  /((?:지지난|지난|저번|이번|다다음|다음)[ \t]*주(?:말)?|지난|다음)[ \t]*([월화수목금토일])요일$/u;
+const periodPattern =
+  /(지지난|지난|저번|이번|다다음|다음)[ \t]*(?:(주말|주|달|해)[ \t]*)?(오늘|[월화수목금토일]요일)$/u;
 
-function matchWeekday(text: string): DateExpression | null {
-  const match = weekdayPattern.exec(text);
-  if (!match?.[1] || !match[2]) return null;
-  const label = match[0];
-  const period = match[1].replace(/[ \t]/g, "");
-  const day = "월화수목금토일".indexOf(match[2]) + 1;
-  if (period.endsWith("주말") && day < 6) return null;
+function matchPeriod(text: string): DateExpression | null {
+  const match = periodPattern.exec(text);
+  if (!match) return null;
+  const [label, when, period, day] = match;
+  if (!when || !day) return null;
+  const offset = periodOffsets.get(when);
+  if (offset === undefined) return null;
+
+  if (day === "오늘") {
+    if (period === "주") return shift(label, offset, "weeks");
+    if (period === "달") return shift(label, offset, "months");
+    if (period === "해") return shift(label, offset, "years");
+    return null;
+  }
+
+  const weekday = "월화수목금토일".indexOf(day.charAt(0)) + 1;
+  if (period === "주말" && weekday < 6) return null;
+  if (period === "달" || period === "해") return null;
+  if (!period && when !== "지난" && when !== "다음") return null;
 
   // An explicit week starts on Monday. Without 주, skip today's occurrence.
-  const week = weekOffsets.get(period.replace(/주말$/, "주"));
   return {
     label,
     resolve(base) {
-      let days = day - base.isoWeekday();
-      if (week !== undefined) days += 7 * week;
-      else if (period === "지난" && days >= 0) days -= 7;
-      else if (period === "다음" && days <= 0) days += 7;
+      let days = weekday - base.isoWeekday();
+      if (period) days += 7 * offset;
+      else if (when === "지난" && days >= 0) days -= 7;
+      else if (when === "다음" && days <= 0) days += 7;
       return base.clone().add(days, "days");
     },
   };
+}
+
+const yearOffsets: Record<string, number> = {
+  재작년: -2,
+  작년: -1,
+  올해: 0,
+  내년: 1,
+  내후년: 2,
+};
+
+function matchYear(text: string): DateExpression | null {
+  const match = /(재작년|작년|올해|내년|내후년)[ \t]*오늘$/u.exec(text);
+  if (!match?.[1]) return null;
+  const years = yearOffsets[match[1]];
+  return years === undefined ? null : shift(match[0], years, "years");
 }
 
 function matchDay(text: string): DateExpression | null {
@@ -107,11 +133,9 @@ const durations: Record<string, [number, Unit]> = {
 
 // Keep numeric matching bounded even on long lines of digits.
 const durationPattern =
-  /(?:(\d{1,16})[ \t]*(주일?|일|개월|달|년)|((?:한|일|반)[ \t]+(?:주일?|달|년|해)|[가-힣]{1,3}))[ \t]*(전|후|뒤)$/u;
+  /(?:(\d{1,16})[ \t]*(주일?|일|개월|달|년)|((?:한|일|반)[ \t]+(?:주일?|달|년|해)|[가-힣]{1,3}))[ \t]*(전|후|뒤)(?:[ \t]*오늘)?$/u;
 
-function matchDuration(text: string): DateExpression | null {
-  const match = durationPattern.exec(text);
-  if (!match) return null;
+function matchDuration(match: RegExpExecArray): DateExpression | null {
   const [label, digits, unit, word, direction] = match;
   const sign = direction === "전" ? -1 : 1;
   if (word) {
@@ -120,7 +144,7 @@ function matchDuration(text: string): DateExpression | null {
   }
 
   // Do not take the tail of a negative, decimal or comma-separated number.
-  if (/(?:[+−-]|\d[.,])$/.test(text.slice(0, match.index))) return null;
+  if (/(?:[+−-]|\d[.,])$/.test(match.input.slice(0, match.index))) return null;
   const amount = Number(digits);
   const parsedUnit = unit && units[unit];
   if (!parsedUnit || !Number.isSafeInteger(amount) || amount < 1) return null;
@@ -134,7 +158,13 @@ const particlePattern =
 export function matchDate(input: string): DateMatch | null {
   const particle = particlePattern.exec(input)?.[0] ?? "";
   const text = input.slice(0, input.length - particle.length);
-  const match = matchWeekday(text) ?? matchDuration(text) ?? matchDay(text);
+  // Try the whole phrase before 오늘 alone. A malformed numeric period
+  // must not silently produce a link to today.
+  const parts = durationPattern.exec(text);
+  const duration = parts && matchDuration(parts);
+  if (parts?.[1] && !duration) return null;
+  const match =
+    duration ?? matchPeriod(text) ?? matchYear(text) ?? matchDay(text);
   if (!match || attachedPrefix.test(text.slice(0, -match.label.length))) {
     return null;
   }

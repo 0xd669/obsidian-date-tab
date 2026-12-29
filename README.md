@@ -27,6 +27,10 @@ The sentence reads “오늘은 회의가 있어요.” You can also type `오�
 
 Weeks run from Monday to Sunday. `다음 주 금요일` means Friday of next week. `지난 금요일` and `다음 금요일` select the nearest Friday strictly before or after the reference date. A weekday alone does not trigger a link.
 
+For the same day in another week, month, or year, try `지난주 오늘`, `다음 주 오늘`, `지난달 오늘`, `다음 달 오늘`, `작년 오늘`, `재작년 오늘`, `내년 오늘`, or `3년 전 오늘`. The whole expression becomes the alias. For example, `작년 오늘과` on December 20, 2026 links to December 20, 2025 and leaves `과` outside the link.
+
+## Reference date
+
 In a daily note, all expressions use the date of that note. For example, in `Calendar/2026-12-20.md`, `어제` links to December 19 and `오늘` links to the note itself. Other notes use the local date at the time you press Tab.
 
 DateTab recognizes a daily note only if its full path matches the current folder and date format, including an explicit year, month and day. A missing or invalid date, an inconsistent subfolder, or an old naming scheme falls back to the local date.
@@ -35,7 +39,7 @@ DateTab recognizes a daily note only if its full path matches the current folder
 
 DateTab reads your [Daily notes settings](https://obsidian.md/help/plugins/daily-notes) each time you press Tab. It uses the configured folder and date format, including nested folders. For existing notes, DateTab respects the [new link format](https://obsidian.md/help/settings#New%20link%20format) and checks that the path points to the intended note. It uses the original expression as the wikilink alias.
 
-If the target note doesn't exist, DateTab inserts a link with the intended path. Pressing Tab does not create a file. To apply your daily template, run **Daily notes: Open today's daily note**.
+If the target note doesn't exist, DateTab inserts a link with the intended path. Pressing Tab does not create a file or apply a template. For today's note, use the Daily notes command to create it with your configured template.
 
 DateTab leaves Tab alone in code, existing links, tags, tables, and note properties. It also skips selections, multiple cursors, and words such as `어제오늘`. The shortcut works in Live Preview and Source mode and requires a Tab key.
 
