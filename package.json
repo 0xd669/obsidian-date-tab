@@ -1,6 +1,6 @@
 {
   "name": "obsidian-date-tab",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Turn Korean date expressions into daily note links when you press Tab.",
   "main": "main.js",
   "type": "module",
