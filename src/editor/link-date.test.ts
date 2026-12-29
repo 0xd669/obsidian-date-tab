@@ -134,3 +134,25 @@ test("preserves each relative-day alias, even between other words", () => {
     expect(state.selection.main.head).toBe(expected.length);
   }
 });
+
+test("links an entire weekday expression and preserves the exact spaces", () => {
+  const prefix = "- 약속은 ";
+  const label = "다음 주  월요일";
+  const { state } = run({ doc: prefix + label });
+  expect(state.doc.toString()).toBe(prefix + "[[" + path + "|" + label + "]]");
+});
+
+test("does not link across lines or from inside a protected token", () => {
+  expect(run({ doc: "다음주\n월요일" }).handled).toBe(false);
+  const language = StreamLanguage.define({
+    token(stream) {
+      if (stream.eatSpace()) return null;
+      if (stream.match("다음주")) return "link";
+      stream.skipToEnd();
+      return null;
+    },
+  });
+  expect(run({ doc: "다음주 월요일", extensions: language }).handled).toBe(
+    false,
+  );
+});

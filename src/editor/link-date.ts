@@ -23,10 +23,12 @@ export function linkDate(
 
     const to = main.head;
     const match = matchDate(state.sliceDoc(state.doc.lineAt(to).from, to));
-    if (!match || !isPlainText(state, to)) return false;
+    if (!match) return false;
 
     const { label, resolve } = match;
     const from = to - label.length;
+    // A multi-word expression may start inside a URL and end in plain text.
+    if (!isPlainText(state, from + 1) || !isPlainText(state, to)) return false;
     const target = getTarget(state, resolve);
     if (!target) return false;
     const insert = `[[${target}|${label}]]`;

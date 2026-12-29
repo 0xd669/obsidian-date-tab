@@ -22,6 +22,9 @@ The sentence reads “오늘은 회의가 있어요.” The link takes you to th
 
 - Today and future dates — `오늘` (today), `내일` (+1 day), `모레` (+2), `글피` (+3).
 - Past dates — `어제` and `어저께` (−1 day), `그제` and `그저께` (−2).
+- Weekdays — combine `지지난주`, `지난주`, `저번주`, `이번주`, `다음주`, or `다다음주` with a full weekday name. Spaces are optional and preserved. Weekend phrases such as `이번 주말 토요일` also work.
+
+Weeks run from Monday to Sunday. `다음 주 금요일` means Friday of next week. `지난 금요일` and `다음 금요일` select the nearest Friday strictly before or after the reference date. A weekday alone does not trigger a link.
 
 In a daily note, all expressions use the date of that note. For example, in `Calendar/2026-12-20.md`, `어제` links to December 19 and `오늘` links to the note itself. Other notes use the local date at the time you press Tab.
 
