@@ -1,3 +1,4 @@
+import type { Moment } from "moment";
 import {
   type MetadataCache,
   moment,
@@ -5,6 +6,7 @@ import {
   TFile,
   type Vault,
 } from "obsidian";
+import type { ResolveDate } from "./date-expression";
 
 // Daily notes has no public settings API. Keep the internal lookup here and
 // leave Tab alone if the core plugin is disabled or its API changes.
@@ -21,7 +23,29 @@ interface DailyNotesHost {
   metadataCache: Pick<MetadataCache, "fileToLinktext" | "getFirstLinkpathDest">;
 }
 
-export function todayPath(app: DailyNotesHost): string | null {
+function dateOfNote(
+  sourcePath: string,
+  prefix: string,
+  format: string,
+): Moment | null {
+  if (!sourcePath.startsWith(prefix) || !sourcePath.endsWith(".md")) {
+    return null;
+  }
+  const name = sourcePath.slice(prefix.length, -3);
+  const parsed = moment(name, format, true);
+  if (!parsed.isValid()) return null;
+
+  // Moment fills in missing fields and allows repeated tokens to disagree.
+  const parts: unknown[] = parsed.parsingFlags().parsedDateParts;
+  if (![parts[0], parts[1], parts[2]].every(Number.isInteger)) return null;
+  return parsed.format(format) === name ? parsed : null;
+}
+
+export function dailyNotePath(
+  app: DailyNotesHost,
+  sourcePath: string,
+  resolveDate: ResolveDate,
+): string | null {
   const options =
     app.internalPlugins?.getEnabledPluginById?.("daily-notes")?.options;
   if (!options) return null;
@@ -30,22 +54,28 @@ export function todayPath(app: DailyNotesHost): string | null {
   if (folder != null && typeof folder !== "string") return null;
   if (format != null && typeof format !== "string") return null;
 
-  const name = moment()
-    .format(format || "YYYY-MM-DD")
-    .trim();
+  const root = normalizePath(
+    folder || app.fileManager.getNewFileParent("").path,
+  );
+  const prefix = root && root !== "/" ? root + "/" : "";
+  const pattern = format || "YYYY-MM-DD";
+  const base = dateOfNote(sourcePath, prefix, pattern) ?? moment();
+  const date = resolveDate(base);
+  if (!date.isValid()) return null;
+  const name = date.format(pattern).trim();
   if (!name) return null;
 
-  const base = folder || app.fileManager.getNewFileParent("").path;
-  const path = normalizePath(`${base}/${name}`);
+  const path = normalizePath(prefix + name);
   // These characters would change the target or break the wikilink.
   return /[\r\n[\]|#^]/.test(path) ? null : path;
 }
 
-export function todayLinkTarget(
+export function dailyNoteLinkTarget(
   app: DailyNotesHost,
   sourcePath: string,
+  resolveDate: ResolveDate,
 ): string | null {
-  const path = todayPath(app);
+  const path = dailyNotePath(app, sourcePath, resolveDate);
   if (!path) return null;
 
   const resolve = (link: string) =>

@@ -1,17 +1,44 @@
-import { expect, mock, test } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  mock,
+  setSystemTime,
+  test,
+} from "bun:test";
 import type { MetadataCache, Vault } from "obsidian";
+import { moment } from "../test/moment";
+import { matchDate } from "./date-expression";
 
 // The npm package contains types only. Obsidian provides these at runtime.
-const format = mock((_pattern: string) => "2026-12-27");
 await mock.module("obsidian", () => ({
   TFile: class {},
   TFolder: class {},
-  moment: () => ({ format }),
+  moment,
   normalizePath: (path: string) =>
-    path.replace(/^\/+/, "").replace(/\/+/g, "/"),
+    path.split("/").filter(Boolean).join("/") || "/",
 }));
 const { TFile, TFolder } = await import("obsidian");
-const { todayLinkTarget, todayPath } = await import("./daily-notes");
+const { dailyNoteLinkTarget, dailyNotePath } = await import("./daily-notes");
+
+beforeEach(() => setSystemTime(new Date(2026, 11, 27, 12)));
+afterEach(() => setSystemTime());
+
+function resolve(label: string) {
+  const match = matchDate(label);
+  if (!match) throw new Error("Unrecognized expression " + label);
+  return match.resolve;
+}
+
+type Host = Parameters<typeof dailyNotePath>[0];
+
+function todayPath(app: Host) {
+  return dailyNotePath(app, "", resolve("오늘"));
+}
+
+function todayLinkTarget(app: Host, source: string) {
+  return dailyNoteLinkTarget(app, source, resolve("오늘"));
+}
 
 function host(
   options: { folder?: unknown; format?: unknown } | null = {},
@@ -40,7 +67,6 @@ test("uses the default format and the vault's new file location", () => {
   expect(todayPath(host({ folder: "", format: "" }, "Inbox"))).toBe(
     "Inbox/2026-12-27",
   );
-  expect(format).toHaveBeenLastCalledWith("YYYY-MM-DD");
 });
 
 test("reads the current folder, format and date on each Tab", () => {
@@ -50,9 +76,8 @@ test("reads the current folder, format and date on each Tab", () => {
 
   settings.folder = "My Journal/";
   settings.format = "YYYY/MM/DD[일]";
-  format.mockReturnValueOnce("2026/12/28일");
+  setSystemTime(new Date(2026, 11, 28, 0, 0));
   expect(todayPath(app)).toBe("My Journal/2026/12/28일");
-  expect(format).toHaveBeenLastCalledWith(settings.format);
 });
 
 test("an explicit daily folder overrides the general new-note location", () => {
@@ -61,7 +86,6 @@ test("an explicit daily folder overrides the general new-note location", () => {
     ["/Calendar/", "Calendar/"],
     ["개인 노트//기록", "개인 노트/기록/"],
   ] as const) {
-    format.mockReturnValueOnce("2026/12/27");
     expect(todayPath(host({ folder, format: "YYYY/MM/DD" }, "Inbox"))).toBe(
       prefix + "2026/12/27",
     );
@@ -76,10 +100,8 @@ test("declines to guess a path when Daily notes is unavailable", () => {
 test("rejects malformed settings and ambiguous link destinations", () => {
   expect(todayPath(host({ format: 42 }))).toBeNull();
   expect(todayPath(host({ folder: "Notes#Archive" }))).toBeNull();
-  format.mockReturnValueOnce("   ");
-  expect(todayPath(host())).toBeNull();
-  format.mockReturnValueOnce("date|alias");
-  expect(todayPath(host())).toBeNull();
+  expect(todayPath(host({ format: "[   ]" }))).toBeNull();
+  expect(todayPath(host({ format: "YYYY[|]MM" }))).toBeNull();
 });
 
 test("a folder occupying the expected file path is not a daily note", () => {
@@ -123,7 +145,6 @@ test("a missing root daily note stays at the root when normal notes go elsewhere
 });
 
 test("anchors a missing dotted date so Obsidian does not infer a file extension", () => {
-  format.mockReturnValueOnce("2026.12.27");
   const app = host({ format: "YYYY.MM.DD" });
   expect(todayLinkTarget(app, "Meeting.md")).toBe("/2026.12.27");
 });
@@ -160,4 +181,71 @@ test("falls back to the daily path if neither suggested link resolves", () => {
   expect(todayLinkTarget(app, "Journal/Meeting.md")).toBe(
     "Journal/Calendar/2026-12-27",
   );
+});
+
+test("anchors relative dates to the editor's daily note, including links to itself", () => {
+  const app = host({ folder: "/Calendar/" });
+  const src = "Calendar/2026-12-20.md";
+  const note = new TFile();
+  app.vault.getAbstractFileByPath.mockImplementation((path) =>
+    path === src ? note : null,
+  );
+  app.metadataCache.fileToLinktext.mockReturnValue("2026-12-20");
+  app.metadataCache.getFirstLinkpathDest.mockImplementation((path) =>
+    path === "2026-12-20" ? note : null,
+  );
+  expect(todayLinkTarget(app, src)).toBe("2026-12-20");
+  expect(dailyNoteLinkTarget(app, src, resolve("어제"))).toBe(
+    "Calendar/2026-12-19",
+  );
+  expect(dailyNoteLinkTarget(app, src, resolve("내일"))).toBe(
+    "Calendar/2026-12-21",
+  );
+});
+
+test("parses the complete relative path using the configured date format", () => {
+  for (const [folder, format, source, target] of [
+    ["Calendar", "YYYY/MM/DD", "Calendar/2028/02/28.md", "Calendar/2028/02/29"],
+    ["", "YYYYMMDD", "Inbox/20261231.md", "Inbox/20270101"],
+    ["/", "YYYY.MM.DD", "2026.12.31.md", "2027.01.01"],
+    [
+      "일기",
+      "YYYY[년] M[월] D[일]",
+      "일기/2027년 1월 31일.md",
+      "일기/2027년 2월 1일",
+    ],
+    [
+      "일기",
+      "YYYY/MM/YYYY-MM-DD",
+      "일기/2026/12/2026-12-31.md",
+      "일기/2027/01/2027-01-01",
+    ],
+  ] as const) {
+    expect(
+      dailyNotePath(host({ folder, format }, "Inbox"), source, resolve("내일")),
+    ).toBe(target);
+  }
+});
+
+test("uses the local day when the path is not an unambiguous daily note", () => {
+  for (const [format, source, expected] of [
+    ["YYYY-MM-DD", "Other/2026-12-20.md", "2026-12-28"],
+    ["YYYY-MM-DD", "Calendar2/2026-12-20.md", "2026-12-28"],
+    ["YYYY-MM-DD", "Calendar/2026-12-20 회의.md", "2026-12-28"],
+    ["YYYY-MM-DD", "Calendar/2026-02-30.md", "2026-12-28"],
+    ["YYYY-MM-DD", "Calendar/2026-12-20.canvas", "2026-12-28"],
+    ["YYYY-MM-DD", "", "2026-12-28"],
+    [
+      "YYYY/MM/YYYY-MM-DD",
+      "Calendar/2026/11/2026-12-20.md",
+      "2026/12/2026-12-28",
+    ],
+    ["MM-DD", "Calendar/12-20.md", "12-28"],
+    ["YYYY-MM", "Calendar/2023-01.md", "2026-12"],
+  ] as const) {
+    const app = host({ folder: "Calendar", format });
+    expect(dailyNotePath(app, source, resolve("내일"))).toBe(
+      "Calendar/" + expected,
+    );
+  }
 });

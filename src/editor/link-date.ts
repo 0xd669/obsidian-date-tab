@@ -1,9 +1,8 @@
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState, StateCommand } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import { matchDate, type ResolveDate } from "../core/date-expression";
 
-const label = "오늘";
-const attachedPrefix = /[\p{L}\p{N}\p{M}#\\[]$/u;
 const protectedSyntax = /code|frontmatter|link|url|hashtag|comment|math|table/i;
 
 function isPlainText(state: EditorState, pos: number): boolean {
@@ -14,8 +13,8 @@ function isPlainText(state: EditorState, pos: number): boolean {
   return true;
 }
 
-export function linkToday(
-  getTarget: (state: EditorState) => string | null,
+export function linkDate(
+  getTarget: (state: EditorState, resolveDate: ResolveDate) => string | null,
 ): StateCommand {
   return ({ state, dispatch }) => {
     const { main, ranges } = state.selection;
@@ -23,13 +22,12 @@ export function linkToday(
     if (ranges.length !== 1 || !main.empty) return false;
 
     const to = main.head;
-    const from = to - label.length;
-    if (from < 0 || state.sliceDoc(from, to) !== label) return false;
-    // The previous Unicode character may span two UTF-16 code units.
-    const before = state.sliceDoc(Math.max(0, from - 2), from);
-    if (attachedPrefix.test(before) || !isPlainText(state, to)) return false;
+    const match = matchDate(state.sliceDoc(state.doc.lineAt(to).from, to));
+    if (!match || !isPlainText(state, to)) return false;
 
-    const target = getTarget(state);
+    const { label, resolve } = match;
+    const from = to - label.length;
+    const target = getTarget(state, resolve);
     if (!target) return false;
     const insert = `[[${target}|${label}]]`;
     dispatch(

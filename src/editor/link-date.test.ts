@@ -6,7 +6,7 @@ import {
   type EditorStateConfig,
 } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { linkToday } from "./link-today";
+import { linkDate } from "./link-date";
 
 const path = "Calendar/2026-12-27";
 const link = "[[Calendar/2026-12-27|오늘]]";
@@ -17,7 +17,7 @@ function run(config: EditorStateConfig, target: string | null = path) {
     selection: { anchor: config.doc?.length ?? 0 },
     ...config,
   });
-  const handled = linkToday(getTarget)({
+  const handled = linkDate(getTarget)({
     state,
     dispatch(transaction) {
       state = transaction.state;
@@ -61,7 +61,7 @@ test("preserves the alias and cursor for short and relative links", () => {
 test("leaves ordinary Tab alone without looking up the date", () => {
   for (const doc of [
     "",
-    "내일",
+    "내년",
     "어제오늘",
     "오늘 ",
     "#오늘",
@@ -111,4 +111,26 @@ test("falls through when the daily note path is unavailable", () => {
   const { handled, state } = run({ doc: "오늘" }, null);
   expect(handled).toBe(false);
   expect(state.doc.toString()).toBe("오늘");
+});
+
+test("preserves each relative-day alias, even between other words", () => {
+  for (const label of [
+    "그제",
+    "그저께",
+    "어제",
+    "어저께",
+    "오늘",
+    "내일",
+    "모레",
+    "글피",
+  ]) {
+    const prefix = "기록\n- ";
+    const { state } = run({
+      doc: prefix + label + " 일정",
+      selection: { anchor: prefix.length + label.length },
+    });
+    const expected = prefix + "[[" + path + "|" + label + "]]";
+    expect(state.doc.toString()).toBe(expected + " 일정");
+    expect(state.selection.main.head).toBe(expected.length);
+  }
 });

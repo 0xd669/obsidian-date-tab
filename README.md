@@ -1,6 +1,6 @@
 # DateTab
 
-Type `오늘` (Korean for “today”) in an Obsidian note and press **Tab**. DateTab turns the word into a link to today's daily note and keeps `오늘` as the visible text.
+Type a Korean date expression such as `오늘` (today) or `내일` (tomorrow) and press **Tab**. DateTab links to the corresponding daily note and keeps the words you typed as the visible text.
 
 [한국어 사용법](./README.ko.md) · [Add to Obsidian](https://community.obsidian.md/plugins/date-tab)
 
@@ -18,11 +18,20 @@ For example, on December 27, 2026, typing `오늘`, pressing **Tab**, then typin
 
 The sentence reads “오늘은 회의가 있어요.” The link takes you to the daily note, and the particle `은` stays outside the link.
 
+## Supported expressions
+
+- Today and future dates — `오늘` (today), `내일` (+1 day), `모레` (+2), `글피` (+3).
+- Past dates — `어제` and `어저께` (−1 day), `그제` and `그저께` (−2).
+
+In a daily note, all expressions use the date of that note. For example, in `Calendar/2026-12-20.md`, `어제` links to December 19 and `오늘` links to the note itself. Other notes use the local date at the time you press Tab.
+
+DateTab recognizes a daily note only if its full path matches the current folder and date format, including an explicit year, month and day. A missing or invalid date, an inconsistent subfolder, or an old naming scheme falls back to the local date.
+
 ## How links work
 
-DateTab reads your [Daily notes settings](https://obsidian.md/help/plugins/daily-notes) each time you press Tab. It uses the configured folder and date format, including nested folders. For existing notes, DateTab respects the [new link format](https://obsidian.md/help/settings#New%20link%20format) and checks that the path points to the intended note. It always uses a wikilink with the alias `오늘`.
+DateTab reads your [Daily notes settings](https://obsidian.md/help/plugins/daily-notes) each time you press Tab. It uses the configured folder and date format, including nested folders. For existing notes, DateTab respects the [new link format](https://obsidian.md/help/settings#New%20link%20format) and checks that the path points to the intended note. It uses the original expression as the wikilink alias.
 
-If today's note doesn't exist, DateTab inserts a link with the intended path. Pressing Tab does not create a file. To apply your daily template, run **Daily notes: Open today's daily note**.
+If the target note doesn't exist, DateTab inserts a link with the intended path. Pressing Tab does not create a file. To apply your daily template, run **Daily notes: Open today's daily note**.
 
 DateTab leaves Tab alone in code, existing links, tags, tables, and note properties. It also skips selections, multiple cursors, and words such as `어제오늘`. The shortcut works in Live Preview and Source mode and requires a Tab key.
 
