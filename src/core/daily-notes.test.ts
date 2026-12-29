@@ -80,6 +80,35 @@ test("reads the current folder, format and date on each Tab", () => {
   expect(todayPath(app)).toBe("My Journal/2026/12/28일");
 });
 
+test("midnight advances ordinary notes but not an open daily note", () => {
+  const app = host({ folder: "Calendar" });
+  const tomorrow = resolve("내일부터는");
+  const from = (path: string) => dailyNotePath(app, path, tomorrow);
+  const daily = "Calendar/2028-02-28.md";
+
+  setSystemTime(new Date(2026, 11, 31, 23, 59, 59, 999));
+  expect(from("Notes/Meeting.md")).toBe("Calendar/2027-01-01");
+  expect(from(daily)).toBe("Calendar/2028-02-29");
+  setSystemTime(new Date(2027, 0, 1));
+  expect(from("Notes/Meeting.md")).toBe("Calendar/2027-01-02");
+  expect(from(daily)).toBe("Calendar/2028-02-29");
+});
+
+test("a settings change can make the same file stop being a daily note", () => {
+  const options = { folder: "Calendar", format: "YYYY-MM-DD" };
+  const app = host(options);
+  const path = () =>
+    dailyNotePath(app, "Calendar/2028-03-31.md", resolve("지난달 오늘"));
+  expect(path()).toBe("Calendar/2028-02-29");
+  options.folder = "Journal";
+  expect(path()).toBe("Journal/2026-11-27");
+  options.folder = "Calendar";
+  options.format = "YYYY/MM/DD";
+  expect(path()).toBe("Calendar/2026/11/27");
+  options.format = "YYYY-MM-DD";
+  expect(path()).toBe("Calendar/2028-02-29");
+});
+
 test("an explicit daily folder overrides the general new-note location", () => {
   for (const [folder, prefix] of [
     ["/", ""],
@@ -142,6 +171,31 @@ test("a missing root daily note stays at the root when normal notes go elsewhere
   });
   expect(todayLinkTarget(app, "Notes/Meeting.md")).toBe("/2026-12-27");
   expect(todayLinkTarget(app, "")).toBe("2026-12-27");
+});
+
+test("a missing relative date can become a short link after file creation", () => {
+  const app = host({ folder: "Calendar" });
+  const source = "Calendar/2028-03-31.md";
+  const target = () =>
+    dailyNoteLinkTarget(app, source, resolve("한 달 전 오늘과"));
+  const other = new TFile();
+  const daily = new TFile();
+  const { fileToLinktext, getFirstLinkpathDest } = app.metadataCache;
+
+  getFirstLinkpathDest.mockReturnValue(other);
+  expect(target()).toBe("/Calendar/2028-02-29");
+  expect(fileToLinktext).not.toHaveBeenCalled();
+
+  app.vault.getAbstractFileByPath.mockReturnValue(daily);
+  fileToLinktext.mockReturnValue("2028-02-29");
+  getFirstLinkpathDest.mockReturnValue(daily);
+  expect(target()).toBe("2028-02-29");
+  expect(fileToLinktext).toHaveBeenCalledWith(daily, source, true);
+
+  getFirstLinkpathDest.mockImplementation((link) =>
+    link === "./2028-02-29" ? daily : other,
+  );
+  expect(target()).toBe("./2028-02-29");
 });
 
 test("anchors a missing dotted date so Obsidian does not infer a file extension", () => {
@@ -227,6 +281,35 @@ test("parses the complete relative path using the configured date format", () =>
   }
 });
 
+test("recognizes the normalized path that the date format produces", () => {
+  for (const format of [
+    " YYYY/MM/DD ",
+    "YYYY//MM//DD",
+    "/YYYY/MM/DD",
+    "YYYY/MM/DD[ ]",
+  ]) {
+    const app = host({ folder: "Calendar", format });
+    const path = dailyNotePath(app, "Calendar/2028/03/31.md", resolve("내일"));
+    expect(path).toBe("Calendar/2028/04/01");
+  }
+});
+
+test("normalizing a format preserves literal text and strict date checks", () => {
+  for (const [format, source, expected] of [
+    ["[일기 ]YYYY-MM-DD", "일기 2028-02-29", "일기 2028-03-01"],
+    ["YYYY/ MM /DD", "2028/ 03 /31", "2028/ 04 /01"],
+    ["YYYY-\\YMM-DD", "2028-Y03-31", "2028-Y04-01"],
+    ["YYYY//MM/DD", "2028/02/30", "2026/12/28"],
+    [" YYYY/MM/YYYY-MM-DD ", "2028/02/2028-03-31", "2026/12/2026-12-28"],
+    ["YYYY//MM/DD", "2028/2/28", "2026/12/28"],
+  ] as const) {
+    const app = host({ folder: "Calendar", format });
+    expect(dailyNotePath(app, `Calendar/${source}.md`, resolve("내일"))).toBe(
+      "Calendar/" + expected,
+    );
+  }
+});
+
 test("uses the local day when the path is not an unambiguous daily note", () => {
   for (const [format, source, expected] of [
     ["YYYY-MM-DD", "Other/2026-12-20.md", "2026-12-28"],
@@ -263,6 +346,18 @@ test("applies periods to the source date before formatting the target", () => {
   ).toBeNull();
   expect(dailyNotePath(app, "Meeting.md", resolve("9000년 후"))).toBeNull();
   expect(dailyNotePath(app, "Meeting.md", resolve("2026년 전"))).toBeNull();
+});
+
+test("only links dates within the four-digit calendar bounds", () => {
+  const app = host({ folder: "/" });
+  for (const [source, text, expected] of [
+    ["0001-01-02.md", "어제", "0001-01-01"],
+    ["0001-01-01.md", "어제", null],
+    ["9999-12-30.md", "내일", "9999-12-31"],
+    ["9999-12-31.md", "내일", null],
+  ] as const) {
+    expect(dailyNotePath(app, source, resolve(text))).toBe(expected);
+  }
 });
 
 test("same-day phrases use the date in the source path, including its subfolders", () => {

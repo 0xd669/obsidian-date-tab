@@ -142,6 +142,8 @@ const numericDuration = new RegExp(
   `([0-9]{1,16})[ \t]*(${Object.keys(numericUnits).join("|")})[ \t]*$`,
   "u",
 );
+// Don't turn the tail of .5, 1/2 or 3~5 into a whole number.
+const partialNumber = /(?:[-+−.]|\d,|\d[ \t]*[-/⁄∕~∼～–—][ \t]*)$/u;
 const wordDuration =
   /(?:[한일반][ \t]+(?:주일?|달|년|해)|[가-힣]{1,3})[ \t]*$/u;
 
@@ -160,7 +162,7 @@ function matchExpression(text: string): DateExpression | null {
     const amount = Number(digits);
     const unit = name && numericUnits[name];
     if (!unit || !Number.isSafeInteger(amount) || amount < 1) return null;
-    if (/(?:[+−-]|\d[.,])$/.test(before.slice(0, numeric.index))) return null;
+    if (partialNumber.test(before.slice(0, numeric.index))) return null;
     return shift(text.slice(numeric.index), sign * amount, unit);
   }
 
@@ -180,8 +182,11 @@ export function matchDate(input: string): DateMatch | null {
   const particle = particlePattern.exec(input);
   const text = input.slice(0, particle?.index);
   const match = matchExpression(text);
-  if (!match || attachedPrefix.test(text.slice(0, -match.label.length))) {
-    return null;
-  }
+  if (!match) return null;
+  // Check the character before an emoji presentation selector, e.g. 🗓️.
+  const before = text
+    .slice(0, -match.label.length)
+    .replace(/[\uFE0E\uFE0F]$/u, "");
+  if (attachedPrefix.test(before)) return null;
   return { ...match, particle: particle?.[0] ?? "" };
 }

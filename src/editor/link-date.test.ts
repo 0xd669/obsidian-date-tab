@@ -4,6 +4,7 @@ import {
   EditorSelection,
   EditorState,
   type EditorStateConfig,
+  type Transaction,
 } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { linkDate } from "./link-date";
@@ -17,13 +18,11 @@ function run(config: EditorStateConfig, target: string | null = path) {
     selection: { anchor: config.doc?.length ?? 0 },
     ...config,
   });
-  const handled = linkDate(getTarget)({
-    state,
-    dispatch(transaction) {
-      state = transaction.state;
-    },
+  const dispatch = mock((transaction: Transaction) => {
+    state = transaction.state;
   });
-  return { handled, getTarget, state };
+  const handled = linkDate(getTarget)({ state, dispatch });
+  return { handled, getTarget, dispatch, state };
 }
 
 function checkLink(label: string, particle = "") {
@@ -51,10 +50,28 @@ test("links only 오늘, preserving both sides and moving the cursor past ]]", (
 });
 
 test("supports the beginning of a note and punctuation", () => {
-  for (const prefix of ["", "“", "📅", "**"]) {
+  for (const prefix of ["", "“", "📅", "🗓️", "**"]) {
     const { state } = run({ doc: prefix + "오늘" });
     expect(state.doc.toString()).toBe(prefix + link);
   }
+});
+
+test("one reversible edit preserves an earlier link and the text after the cursor", () => {
+  const left = "[[2028-02-28|어제]]와 🗓️한 달 전  오늘에는";
+  const tail = " 확인\n다음 줄";
+  const doc = left + tail;
+  const { state, dispatch } = run(
+    { doc, selection: { anchor: left.length } },
+    "2028-02-29",
+  );
+  const expected = "[[2028-02-28|어제]]와 🗓️[[2028-02-29|한 달 전  오늘]]에는";
+  expect(state.doc.toString()).toBe(expected + tail);
+  expect(state.selection.main.head).toBe(expected.length);
+  expect(dispatch).toHaveBeenCalledTimes(1);
+  const edit = dispatch.mock.calls[0]?.[0];
+  expect(
+    edit?.changes.invert(edit.startState.doc).apply(state.doc).toString(),
+  ).toBe(doc);
 });
 
 test("preserves the alias and cursor for short and relative links", () => {
@@ -80,11 +97,14 @@ test("leaves ordinary Tab alone without looking up the date", () => {
     "오늘 ",
     "#오늘",
     "[[오늘",
+    "1/2년 전 오늘은",
+    "기록 .5일 후",
     link,
   ]) {
-    const { handled, getTarget, state } = run({ doc });
+    const { handled, getTarget, dispatch, state } = run({ doc });
     expect(handled).toBe(false);
     expect(getTarget).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
     expect(state.doc.toString()).toBe(doc);
   }
 });

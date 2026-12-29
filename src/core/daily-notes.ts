@@ -58,7 +58,15 @@ export function dailyNotePath(
     folder || app.fileManager.getNewFileParent("").path,
   );
   const prefix = root && root !== "/" ? root + "/" : "";
-  const pattern = format || "YYYY-MM-DD";
+  // Daily notes trims the name and collapses empty path segments.
+  // Preserve backslashes here because they escape Moment format tokens.
+  const pattern = (format || "YYYY-MM-DD")
+    .replace(/\[([ \t/]+)\]/g, "$1")
+    .trim()
+    .split("/")
+    .filter(Boolean)
+    .join("/");
+  if (!pattern) return null;
   const base = dateOfNote(sourcePath, prefix, pattern) ?? moment();
   const date = resolveDate(base);
   // Avoid generating a year that cannot round-trip through a four-digit date.

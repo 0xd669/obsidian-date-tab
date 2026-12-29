@@ -34,12 +34,23 @@ test("does not convert a word fragment, tag or escaped text", () => {
     "abc내일",
     "1어제",
     "𐐀오늘",
+    "e\u0301오늘",
+    "A\uFE0F오늘",
+    "#\uFE0F오늘",
     "#모레",
     "\\글피",
     "[[어제",
     "오늘 ",
   ]) {
     expect(matchDate(input)).toBeNull();
+  }
+});
+
+test("emoji presentation selectors do not hide a date boundary", () => {
+  for (const icon of ["📅", "🗓️", "☀\uFE0E"]) {
+    const match = matchDate(icon + "다음 주 월요일에는");
+    expect(match?.label).toBe("다음 주 월요일");
+    expect(match?.particle).toBe("에는");
   }
 });
 
@@ -122,6 +133,9 @@ test("periods crossing short months and leap years clamp to the last day", () =>
   checkDate("일 년 전", "2028-02-29", "2027-02-28");
   checkDate("1년 후", "2028-02-29", "2029-02-28");
   checkDate("반년 전", "2028-08-31", "2028-02-29");
+  checkDate("1개월 뒤", "2000-01-31", "2000-02-29");
+  checkDate("1개월 뒤", "2100-01-31", "2100-02-28");
+  checkDate("한 해 전 오늘", "2100-03-01", "2099-03-01", "과");
 });
 
 test("Korean duration words support all three directions", () => {
@@ -175,6 +189,40 @@ test("skips ambiguous or invalid amounts and unrelated text", () => {
     "후",
   ])
     expect(matchDate(text)).toBeNull();
+});
+
+test("never uses just the final digits of a decimal or fraction", () => {
+  for (const number of [
+    ".5",
+    "-.5",
+    "+.5",
+    "0.5",
+    "1/2",
+    "3⁄4",
+    "1 / 2",
+    "1∕2",
+  ]) {
+    expect(matchDate(`(${number}개월 후`)).toBeNull();
+    expect(matchDate(`${number}년 전 오늘은`)).toBeNull();
+  }
+  expect(matchDate("계획/2주 뒤")?.label).toBe("2주 뒤");
+  expect(matchDate("1/2에 결정, 3일 뒤")?.label).toBe("3일 뒤");
+});
+
+test("a numeric range is not a single date, even with a trailing 오늘", () => {
+  for (const range of ["3~5", "3 ∼ 5", "3～5", "3 - 5", "3–5", "3 — 5"]) {
+    expect(matchDate(range + "일 후")).toBeNull();
+    expect(matchDate(range + "년 전 오늘도")).toBeNull();
+  }
+  for (const prefix of ["- ", "1. ", "할 일 - ", "약 "]) {
+    expect(matchDate(prefix + "3일 후")?.label).toBe("3일 후");
+  }
+});
+
+test("a long number cannot be truncated to a safe-looking duration", () => {
+  const digits = "0".repeat(10000);
+  expect(matchDate(digits + "1주일 후 오늘도")).toBeNull();
+  expect(matchDate(digits + " 1주일 후 오늘도")?.label).toBe("1주일 후 오늘");
 });
 
 test("recognizes particles and common combinations without changing the date", () => {
