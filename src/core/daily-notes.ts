@@ -61,7 +61,8 @@ export function dailyNotePath(
   const pattern = format || "YYYY-MM-DD";
   const base = dateOfNote(sourcePath, prefix, pattern) ?? moment();
   const date = resolveDate(base);
-  if (!date.isValid()) return null;
+  // Avoid generating a year that cannot round-trip through a four-digit date.
+  if (!date.isValid() || date.year() < 1 || date.year() > 9999) return null;
   const name = date.format(pattern).trim();
   if (!name) return null;
 

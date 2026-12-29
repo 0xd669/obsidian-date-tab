@@ -7,6 +7,16 @@ export interface DateExpression {
   resolve: ResolveDate;
 }
 
+type Unit = "days" | "weeks" | "months" | "years";
+
+function shift(
+  label: string,
+  amount: number,
+  unit: Unit = "days",
+): DateExpression {
+  return { label, resolve: (base) => base.clone().add(amount, unit) };
+}
+
 const relativeDays = new Map([
   ["그제", -2],
   ["그저께", -2],
@@ -56,14 +66,65 @@ function matchWeekday(text: string): DateExpression | null {
 
 function matchDay(text: string): DateExpression | null {
   for (const [label, days] of relativeDays) {
-    if (!text.endsWith(label)) continue;
-    return { label, resolve: (base) => base.clone().add(days, "days") };
+    if (text.endsWith(label)) return shift(label, days);
   }
   return null;
 }
 
+const units: Record<string, Unit> = {
+  일: "days",
+  주: "weeks",
+  주일: "weeks",
+  개월: "months",
+  달: "months",
+  년: "years",
+};
+
+const durations: Record<string, [number, Unit]> = {
+  하루: [1, "days"],
+  이틀: [2, "days"],
+  사흘: [3, "days"],
+  나흘: [4, "days"],
+  닷새: [5, "days"],
+  엿새: [6, "days"],
+  이레: [7, "days"],
+  여드레: [8, "days"],
+  아흐레: [9, "days"],
+  열흘: [10, "days"],
+  보름: [15, "days"],
+  일주일: [1, "weeks"],
+  한주일: [1, "weeks"],
+  한주: [1, "weeks"],
+  한달: [1, "months"],
+  반년: [6, "months"],
+  일년: [1, "years"],
+  한해: [1, "years"],
+};
+
+// Keep numeric matching bounded even on long lines of digits.
+const durationPattern =
+  /(?:(\d{1,16})[ \t]*(주일?|일|개월|달|년)|((?:한|일|반)[ \t]+(?:주일?|달|년|해)|[가-힣]{1,3}))[ \t]*(전|후|뒤)$/u;
+
+function matchDuration(text: string): DateExpression | null {
+  const match = durationPattern.exec(text);
+  if (!match) return null;
+  const [label, digits, unit, word, direction] = match;
+  const sign = direction === "전" ? -1 : 1;
+  if (word) {
+    const duration = durations[word.replace(/[ \t]/g, "")];
+    return duration ? shift(label, sign * duration[0], duration[1]) : null;
+  }
+
+  // Do not take the tail of a negative, decimal or comma-separated number.
+  if (/(?:[+−-]|\d[.,])$/.test(text.slice(0, match.index))) return null;
+  const amount = Number(digits);
+  const parsedUnit = unit && units[unit];
+  if (!parsedUnit || !Number.isSafeInteger(amount) || amount < 1) return null;
+  return shift(label, sign * amount, parsedUnit);
+}
+
 export function matchDate(text: string): DateExpression | null {
-  const match = matchWeekday(text) ?? matchDay(text);
+  const match = matchWeekday(text) ?? matchDuration(text) ?? matchDay(text);
   if (!match || attachedPrefix.test(text.slice(0, -match.label.length))) {
     return null;
   }

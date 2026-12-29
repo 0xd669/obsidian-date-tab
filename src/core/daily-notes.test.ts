@@ -249,3 +249,18 @@ test("uses the local day when the path is not an unambiguous daily note", () => 
     );
   }
 });
+
+test("applies periods to the source date before formatting the target", () => {
+  const app = host({ folder: "Calendar", format: "YYYY/MM/DD" });
+  expect(
+    dailyNotePath(app, "Calendar/2028/03/31.md", resolve("한 달 전")),
+  ).toBe("Calendar/2028/02/29");
+  expect(dailyNotePath(app, "Meeting.md", resolve("2주 뒤"))).toBe(
+    "Calendar/2027/01/10",
+  );
+  expect(
+    dailyNotePath(app, "Meeting.md", resolve("9000000000000000년 뒤")),
+  ).toBeNull();
+  expect(dailyNotePath(app, "Meeting.md", resolve("9000년 후"))).toBeNull();
+  expect(dailyNotePath(app, "Meeting.md", resolve("2026년 전"))).toBeNull();
+});

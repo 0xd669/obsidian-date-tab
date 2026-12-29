@@ -91,3 +91,82 @@ test("preserves typed spacing and requires an unambiguous weekday", () => {
     expect(matchDate(input)).toBeNull();
   }
 });
+
+test("numeric periods use calendar units and keep the input spacing", () => {
+  const base = "2026-12-28";
+  for (const [label, expected] of [
+    ["3일 전", "2026-12-25"],
+    ["5일뒤", "2027-01-02"],
+    ["10 일 후", "2027-01-07"],
+    ["100일 전", "2026-09-19"],
+    ["1주 전", "2026-12-21"],
+    ["2주뒤", "2027-01-11"],
+    ["3 주일 후", "2027-01-18"],
+    ["1개월 전", "2026-11-28"],
+    ["3개월  뒤", "2027-03-28"],
+    ["6달 후", "2027-06-28"],
+    ["1년 전", "2025-12-28"],
+    ["2년뒤", "2028-12-28"],
+  ] as const)
+    checkDate(label, base, expected);
+});
+
+test("periods crossing short months and leap years clamp to the last day", () => {
+  checkDate("1개월 전", "2028-03-31", "2028-02-29");
+  checkDate("한 달 뒤", "2027-01-31", "2027-02-28");
+  checkDate("일 년 전", "2028-02-29", "2027-02-28");
+  checkDate("1년 후", "2028-02-29", "2029-02-28");
+  checkDate("반년 전", "2028-08-31", "2028-02-29");
+});
+
+test("Korean duration words support all three directions", () => {
+  for (const [index, word] of [
+    "하루",
+    "이틀",
+    "사흘",
+    "나흘",
+    "닷새",
+    "엿새",
+    "이레",
+    "여드레",
+    "아흐레",
+    "열흘",
+  ].entries()) {
+    const base = "2026-12-15";
+    checkDate(
+      word + " 전",
+      base,
+      "2026-12-" + String(14 - index).padStart(2, "0"),
+    );
+    checkDate(word + "후", base, "2026-12-" + (16 + index));
+    checkDate(word + " 뒤", base, "2026-12-" + (16 + index));
+  }
+  checkDate("보름 후", "2026-12-20", "2027-01-04");
+  checkDate("일주일 전", "2026-12-20", "2026-12-13");
+  checkDate("한 주 후", "2026-12-20", "2026-12-27");
+  checkDate("한해 뒤", "2026-12-20", "2027-12-20");
+});
+
+test("skips ambiguous or invalid amounts and unrelated text", () => {
+  for (const text of [
+    "일 전",
+    "개월 후",
+    "2주",
+    "3시간 뒤",
+    "0일 전",
+    "-2주 뒤",
+    "+4일 후",
+    "1.5일 전",
+    "10,003일 전",
+    "1,000일 후",
+    "D3일 전",
+    "제2주 후",
+    "#2일뒤",
+    "3일\n전",
+    "99999999999999999일 뒤",
+    "마흔 전",
+    "아침 일찍",
+    "후",
+  ])
+    expect(matchDate(text)).toBeNull();
+});
