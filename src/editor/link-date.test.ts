@@ -26,6 +26,20 @@ function run(config: EditorStateConfig, target: string | null = path) {
   return { handled, getTarget, state };
 }
 
+function checkLink(label: string, particle = "") {
+  const prefix = "회의록\n- 📅 일정은 ";
+  const left = prefix + label + particle;
+  const { state, handled } = run({
+    doc: left + " 확인",
+    selection: { anchor: left.length },
+  });
+  const expected = `${prefix}[[${path}|${label}]]${particle}`;
+  expect(handled).toBe(true);
+  expect(state.doc.toString()).toBe(expected + " 확인");
+  expect(state.selection.main.head).toBe(expected.length);
+  expect(state.selection.main.empty).toBe(true);
+}
+
 test("links only 오늘, preserving both sides and moving the cursor past ]]", () => {
   const prefix = "회의록\n- [ ] 오늘 말고 ";
   const selection = { anchor: prefix.length + 2 };
@@ -123,23 +137,12 @@ test("preserves each relative-day alias, even between other words", () => {
     "내일",
     "모레",
     "글피",
-  ]) {
-    const prefix = "기록\n- ";
-    const { state } = run({
-      doc: prefix + label + " 일정",
-      selection: { anchor: prefix.length + label.length },
-    });
-    const expected = prefix + "[[" + path + "|" + label + "]]";
-    expect(state.doc.toString()).toBe(expected + " 일정");
-    expect(state.selection.main.head).toBe(expected.length);
-  }
+  ])
+    checkLink(label);
 });
 
 test("links an entire weekday expression and preserves the exact spaces", () => {
-  const prefix = "- 약속은 ";
-  const label = "다음 주  월요일";
-  const { state } = run({ doc: prefix + label });
-  expect(state.doc.toString()).toBe(prefix + "[[" + path + "|" + label + "]]");
+  checkLink("다음 주  월요일");
 });
 
 test("does not link across lines or from inside a protected token", () => {
@@ -166,19 +169,8 @@ test("keeps particles outside the link and leaves the cursor after them", () => 
     ["다음 주 월요일", "에는"],
     ["3일 뒤", "부터는"],
     ["한 달 전", "으로"],
-  ] as const) {
-    const prefix = "📅 일정은 ";
-    const left = prefix + label + particle;
-    const { state, handled } = run({
-      doc: left + " 확인",
-      selection: { anchor: left.length },
-    });
-    const expected = prefix + "[[" + path + "|" + label + "]]" + particle;
-    expect(handled).toBe(true);
-    expect(state.doc.toString()).toBe(expected + " 확인");
-    expect(state.selection.main.head).toBe(expected.length);
-    expect(state.selection.main.empty).toBe(true);
-  }
+  ] as const)
+    checkLink(label, particle);
 });
 
 test("a second Tab after a linked word and particle is untouched", () => {
@@ -195,14 +187,6 @@ test("keeps the full retrospective phrase as the alias without the particle", ()
     "지난달 오늘",
     "다음 주 오늘",
     "3년 전  오늘",
-  ]) {
-    const { state, handled } = run({
-      doc: "기록은 " + label + "과 비교",
-      selection: { anchor: "기록은 ".length + label.length + 1 },
-    });
-    const expected = "기록은 [[" + path + "|" + label + "]]과";
-    expect(handled).toBe(true);
-    expect(state.doc.toString()).toBe(expected + " 비교");
-    expect(state.selection.main.head).toBe(expected.length);
-  }
+  ])
+    checkLink(label, "과");
 });

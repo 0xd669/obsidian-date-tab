@@ -2,10 +2,11 @@ import { expect, test } from "bun:test";
 import { moment } from "../test/moment";
 import { matchDate } from "./date-expression";
 
-function checkDate(label: string, from: string, to: string) {
+function checkDate(label: string, from: string, to: string, particle = "") {
   const base = moment(from, "YYYY-MM-DD", true);
-  const match = matchDate("일정은 " + label);
+  const match = matchDate("일정은 " + label + particle);
   expect(match?.label).toBe(label);
+  expect(match?.particle).toBe(particle);
   expect(match?.resolve(base).format("YYYY-MM-DD")).toBe(to);
   expect(base.format("YYYY-MM-DD")).toBe(from);
 }
@@ -79,11 +80,15 @@ test("preserves typed spacing and requires an unambiguous weekday", () => {
     checkDate(expression, "2026-12-28", "2027-01-04");
   }
   checkDate("이번 주말 토요일", "2027-01-01", "2027-01-02");
+  checkDate("다다음\t주말 일요일", "2027-01-01", "2027-01-17", "에는");
   for (const input of [
     "월요일",
     "다음 주",
     "이번주말",
     "이번 주말 화요일",
+    "저번 월요일",
+    "다음 달 금요일",
+    "지난해 일요일",
     "다음주\n월요일",
     "그다음 주 월요일",
     "#지난 주 월요일",
@@ -144,6 +149,7 @@ test("Korean duration words support all three directions", () => {
   checkDate("보름 후", "2026-12-20", "2027-01-04");
   checkDate("일주일 전", "2026-12-20", "2026-12-13");
   checkDate("한 주 후", "2026-12-20", "2026-12-27");
+  checkDate("한  주일 뒤", "2026-12-20", "2026-12-27");
   checkDate("한해 뒤", "2026-12-20", "2027-12-20");
 });
 
@@ -186,14 +192,8 @@ test("recognizes particles and common combinations without changing the date", (
     ["3일 뒤", "까지도", "2026-12-31"],
     ["한 달 전", "으로부터", "2026-11-28"],
     ["이틀 후", "만큼은", "2026-12-30"],
-  ] as const) {
-    const match = matchDate("기록 " + label + particle);
-    expect(match?.label).toBe(label);
-    expect(match?.particle).toBe(particle);
-    expect(match?.resolve(moment("2026-12-28")).format("YYYY-MM-DD")).toBe(
-      target,
-    );
-  }
+  ] as const)
+    checkDate(label, "2026-12-28", target, particle);
 });
 
 test("does not treat arbitrary suffixes or detached particles as a trigger", () => {
@@ -234,6 +234,8 @@ test("the longest same-day expression includes today in its alias", () => {
     ["2년뒤오늘", "2028-12-28"],
     ["한 달 전 오늘", "2026-11-28"],
     ["일주일 후 오늘", "2027-01-04"],
+    ["다다음 해 오늘", "2028-12-28"],
+    ["이번 달 오늘", "2026-12-28"],
   ] as const)
     checkDate(label, "2026-12-28", expected);
 });
@@ -245,15 +247,30 @@ test("preserves the end of short months, including leap days", () => {
   checkDate("4년 전 오늘", "2028-02-29", "2024-02-29");
 });
 
-test("does not silently replace only 오늘 in an invalid numeric expression", () => {
+test("invalid numbers and attached prefixes block a shorter 오늘 match", () => {
   for (const text of [
     "0년 전 오늘",
     "-3년 전 오늘",
     "1.5년 후 오늘",
+    "1,000일 전 오늘은",
+    "−1주일 뒤 오늘",
+    "9007199254740992개월 후 오늘",
     "#작년 오늘",
     "그작년 오늘",
+    "그다음 주 오늘도",
   ]) {
     expect(matchDate(text)).toBeNull();
   }
-  expect(matchDate("회의 후 오늘")?.label).toBe("오늘");
+});
+
+test("ordinary words before 오늘 do not become part of the date", () => {
+  for (const [text, particle] of [
+    ["회의 후 오늘", ""],
+    ["발표 전 오늘은", "은"],
+    ["퇴근 뒤 오늘부터", "부터"],
+  ] as const) {
+    const match = matchDate(text);
+    expect(match?.label).toBe("오늘");
+    expect(match?.particle).toBe(particle);
+  }
 });
